@@ -4,30 +4,49 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
-  useState,
   useSyncExternalStore,
 } from "react";
 import { useRouter } from "next/navigation";
 import {
-  findUser,
-  getSessionId,
+  currentUser,
+  ensureDemoUser,
+  getActiveProfileId,
+  getAuthSnapshot,
   logoutUser,
+  setActiveProfileId,
   subscribeAuth,
   type AuthUser,
+  type BusinessProfile,
+  type KycStatus,
 } from "@/lib/auth";
-import AuthModal, { type AuthMode } from "./AuthModal";
 
-interface OpenOptions {
-  /** Where to go after signing in. Defaults to /dashboard, null stays put. */
-  redirectTo?: string | null;
-}
+export type ActiveProfile =
+  | {
+      kind: "individual";
+      id: "individual";
+      name: string;
+      customerId: string;
+      status: KycStatus;
+    }
+  | {
+      kind: "business";
+      id: string;
+      name: string;
+      customerId: string;
+      status: KycStatus;
+      business: BusinessProfile;
+    };
 
 interface AuthContextValue {
   user: AuthUser | null;
   /** false until the session has been read on the client */
   ready: boolean;
-  openAuth: (mode?: AuthMode, options?: OpenOptions) => void;
+  profile: ActiveProfile | null;
+  /** Restricted services (credit, insurance, virtual account) are open */
+  verified: boolean;
+  switchProfile: (id: string) => void;
   logout: () => void;
 }
 
@@ -46,32 +65,48 @@ export default function AuthProvider({
 }) {
   const router = useRouter();
 
-  // undefined on the server / during hydration, then the real session id (or null)
-  const sessionId = useSyncExternalStore<string | null | undefined>(
+  useEffect(() => {
+    // Seed the demo account so "Sign in with the demo account" always works
+    void ensureDemoUser();
+  }, []);
+
+  // undefined on the server / during hydration, then a string that changes
+  // whenever the session or the stored user record changes
+  const snapshot = useSyncExternalStore<string | undefined>(
     subscribeAuth,
-    getSessionId,
+    getAuthSnapshot,
     () => undefined,
   );
-  const ready = sessionId !== undefined;
-  const user = useMemo(() => findUser(sessionId ?? null), [sessionId]);
+  const ready = snapshot !== undefined;
 
-  const [auth, setAuth] = useState<{
-    mode: AuthMode;
-    redirectTo: string | null;
-    key: number;
-  } | null>(null);
+  const { user, profile } = useMemo(() => {
+    if (snapshot === undefined) return { user: null, profile: null };
+    const u = currentUser();
+    if (!u) return { user: null, profile: null };
+    const activeId = getActiveProfileId();
+    const biz = u.businesses.find((b) => b.id === activeId);
+    const p: ActiveProfile = biz
+      ? {
+          kind: "business",
+          id: biz.id,
+          name: biz.name,
+          customerId: biz.customerId,
+          status: biz.status,
+          business: biz,
+        }
+      : {
+          kind: "individual",
+          id: "individual",
+          name: `${u.firstName} ${u.lastName}`,
+          customerId: u.customerId,
+          status: u.kycStatus,
+        };
+    return { user: u, profile: p };
+  }, [snapshot]);
 
-  const openAuth = useCallback(
-    (mode: AuthMode = "signup", options?: OpenOptions) => {
-      setAuth({
-        mode,
-        redirectTo:
-          options?.redirectTo === undefined ? "/dashboard" : options.redirectTo,
-        key: Date.now(),
-      });
-    },
-    [],
-  );
+  const switchProfile = useCallback((id: string) => {
+    setActiveProfileId(id);
+  }, []);
 
   const logout = useCallback(() => {
     logoutUser();
@@ -79,26 +114,16 @@ export default function AuthProvider({
   }, [router]);
 
   const value = useMemo(
-    () => ({ user, ready, openAuth, logout }),
-    [user, ready, openAuth, logout],
+    () => ({
+      user,
+      ready,
+      profile,
+      verified: profile?.status === "Approved",
+      switchProfile,
+      logout,
+    }),
+    [user, ready, profile, switchProfile, logout],
   );
 
-  return (
-    <AuthContext.Provider value={value}>
-      {children}
-
-      {auth && (
-        <AuthModal
-          key={auth.key}
-          initialMode={auth.mode}
-          onClose={() => setAuth(null)}
-          onDone={() => {
-            const to = auth.redirectTo;
-            setAuth(null);
-            if (to) router.push(to);
-          }}
-        />
-      )}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
