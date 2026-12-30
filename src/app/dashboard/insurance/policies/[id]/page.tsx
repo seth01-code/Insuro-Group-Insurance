@@ -3,6 +3,10 @@ import { notFound } from "next/navigation";
 import PolicyDetail from "@/components/dashboard/PolicyDetail";
 import { POLICIES, policyById } from "@/lib/mock/customer";
 
+// Rendered only once the client knows who is signed in, so it opts out of
+// instant-navigation validation (see the instant-unrendered-segment guide).
+export const instant = false;
+
 export const metadata: Metadata = { title: "Policy" };
 
 export function generateStaticParams() {
