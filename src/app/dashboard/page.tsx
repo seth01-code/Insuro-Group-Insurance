@@ -1,10 +1,9 @@
-import DashboardView from "@/components/DashboardView";
+import DashboardHome from "@/components/dashboard/DashboardHome";
 
-export const metadata = { title: "Dashboard | Insuro Africa" };
-
-// The dashboard is gated client-side by the mock auth, so it can't be part of the prerendered shell
+// Rendered only once the client knows who is signed in, so it opts out of
+// instant-navigation validation (see the instant-unrendered-segment guide).
 export const instant = false;
 
 export default function DashboardPage() {
-  return <DashboardView />;
+  return <DashboardHome />;
 }

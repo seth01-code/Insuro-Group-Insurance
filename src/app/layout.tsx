@@ -1,10 +1,6 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
-import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
-import ChromeGate from "@/components/ChromeGate";
+import { Archivo, Plus_Jakarta_Sans } from "next/font/google";
 import AuthProvider from "@/components/AuthProvider";
-import ModalProvider from "@/components/ModalProvider";
 import "./globals.css";
 
 const jakarta = Plus_Jakarta_Sans({
@@ -13,10 +9,19 @@ const jakarta = Plus_Jakarta_Sans({
   weight: ["400", "500", "600", "700", "800"],
 });
 
+const archivo = Archivo({
+  subsets: ["latin"],
+  variable: "--font-archivo",
+  weight: ["600", "700", "800", "900"],
+});
+
 export const metadata: Metadata = {
-  title: "Insuro Africa",
+  title: {
+    default: "Insuro — Credit and insurance in one account",
+    template: "%s · Insuro",
+  },
   description:
-    "Compare health and life insurance plans from Nigeria's top providers. Pre-negotiated rates, transparent pricing.",
+    "Register once, get verified and receive a dedicated virtual account you can use for loans and insurance premiums.",
 };
 
 // Runs before first paint so there's no light flash for dark-mode users
@@ -28,22 +33,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={jakarta.variable} suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`${jakarta.variable} ${archivo.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body>
-        <AuthProvider>
-          <ModalProvider>
-            <ChromeGate>
-              <Navbar />
-            </ChromeGate>
-            <main>{children}</main>
-            <ChromeGate>
-              <Footer />
-            </ChromeGate>
-          </ModalProvider>
-        </AuthProvider>
+        <AuthProvider>{children}</AuthProvider>
       </body>
     </html>
   );
